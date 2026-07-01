@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>GTM Headcount — Executive Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --navy:#1f3b57; --steel:#2e5e84; --light:#eaf1f7; --line:#d3deea;
+    --green:#1e7a46; --amber:#b8860b; --red:#b23b3b; --grey:#5a6b7b; --ink:#16222e;
+    --budget:#2e5e84; --actual:#1e7a46; --capacity:#9b8cc4; --recruit:#d9921f;
+    --canvas:#f4f7fb; --paper:#ffffff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--canvas);color:var(--ink);font-size:13px}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px 18px 30px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--navy);padding-bottom:10px;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+  h1{font-size:19px;margin:0;color:var(--navy);letter-spacing:-.2px}
+  .sub{color:var(--grey);font-size:11.5px;margin-top:3px}
+  .badge{background:#fdecc8;color:#7a5c00;font-size:10px;font-weight:700;padding:3px 8px;border-radius:10px;letter-spacing:.3px}
+
+  /* tabs */
+  .tabs{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+  .tab{border:none;background:none;padding:9px 16px;font-size:13px;font-weight:600;color:var(--grey);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+  .tab.active{color:var(--navy);border-bottom-color:var(--navy)}
+  .tab:focus-visible{outline:2px solid var(--steel);outline-offset:2px;border-radius:4px}
+  .panel{display:none}
+  .panel.active{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* controls */
+  .controls{display:flex;gap:18px;flex-wrap:wrap;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-bottom:12px}
+  .ctl-label{font-size:10.5px;font-weight:700;color:var(--grey);text-transform:uppercase;letter-spacing:.5px;margin-right:6px}
+  .pill{border:1px solid var(--line);background:var(--paper);color:var(--navy);padding:4px 11px;border-radius:14px;cursor:pointer;font-size:12px}
+  .pill.active{background:var(--navy);color:#fff;border-color:var(--navy);font-weight:600}
+  .pill:focus-visible{outline:2px solid var(--steel);outline-offset:2px}
+
+  /* executive read */
+  .exec{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;margin-bottom:14px}
+  .read{background:linear-gradient(180deg,#fff, #fbfdff);border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:8px;padding:14px 16px}
+  .read .eyebrow{font-size:10px;font-weight:700;color:var(--steel);text-transform:uppercase;letter-spacing:.8px;display:flex;align-items:center;gap:8px}
+  .read .eyebrow .live{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(30,122,70,.5);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(30,122,70,.45)}70%{box-shadow:0 0 0 6px rgba(30,122,70,0)}100%{box-shadow:0 0 0 0 rgba(30,122,70,0)}}
+  .read h2{font-size:15px;color:var(--navy);margin:8px 0 8px}
+  .read p{margin:0 0 9px;line-height:1.62;font-size:12.8px;color:#2a3947}
+  .read p strong{color:var(--navy)}
+  .read .stamp{font-size:10px;color:var(--grey);margin-top:4px;border-top:1px dashed var(--line);padding-top:7px}
+  .signals{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+  .signals .eyebrow{font-size:10px;font-weight:700;color:var(--steel);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px}
+  .sig{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #eef3f8}
+  .sig:last-child{border-bottom:none}
+  .sig .tag{flex:none;width:8px;height:8px;border-radius:50%;margin-top:5px}
+  .sig .g{background:var(--green)} .sig .a{background:var(--amber)} .sig .r{background:var(--red)} .sig .n{background:var(--steel)}
+  .sig .body{font-size:12.3px;line-height:1.5}
+  .sig .body b{color:var(--navy)}
+
+  /* KPIs */
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:12px}
+  .kpi{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:11px 13px;border-top:3px solid var(--steel)}
+  .kpi .lab{font-size:10px;color:var(--grey);text-transform:uppercase;letter-spacing:.4px}
+  .kpi .val{font-size:25px;font-weight:700;color:var(--navy);margin-top:3px;line-height:1.05}
+  .kpi .delta{font-size:10.5px;margin-top:3px}
+  .kpi.b{border-top-color:var(--budget)} .kpi.a{border-top-color:var(--actual)}
+  .kpi.c{border-top-color:var(--capacity)} .kpi.r{border-top-color:var(--recruit)}
+
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:12px;margin-bottom:12px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .card h3{margin:0 0 8px;font-size:12.5px;color:var(--navy)}
+  .chartbox{position:relative;height:230px}
+  .chartbox.sm{height:185px}
+  .chartbox.ex{height:210px}
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th,td{padding:4px 6px;text-align:right;border-bottom:1px solid #eef3f8}
+  th:first-child,td:first-child{text-align:left}
+  thead th{background:var(--navy);color:#fff;font-size:10px;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0}
+  .pos{color:var(--green);font-weight:600}.neg{color:var(--red);font-weight:600}
+  .tablewrap{max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:10.5px;color:var(--grey);margin:2px 0 10px}
+  .legend span{display:inline-flex;align-items:center;gap:4px}
+  .sw{width:11px;height:11px;border-radius:2px;display:inline-block}
+  .road{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+  .road h3{margin:0 0 10px;font-size:12.5px;color:var(--navy)}
+  .rline{display:flex;align-items:center;gap:0;position:relative}
+  .rstep{flex:1;text-align:center;position:relative}
+  .dot{width:16px;height:16px;border-radius:50%;background:var(--steel);margin:0 auto 6px;border:3px solid #cfe0ef}
+  .rstep.done .dot{background:var(--green);border-color:#bfe3cc}
+  .rbar{position:absolute;top:7px;left:0;right:0;height:3px;background:var(--line);z-index:0}
+  .rstep .t{font-weight:700;font-size:11.5px;color:var(--navy)}
+  .rstep .d{font-size:10.5px;color:var(--grey)}
+  .sources{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .rec-wrap{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+  .rec-wrap h3{margin:0 0 10px;font-size:12.5px;color:var(--navy)}
+  .rec-stages{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+  .rec-stage{background:var(--canvas);border:1px solid var(--line);border-radius:7px;padding:8px 10px;text-align:center}
+  .rec-stage .rs-val{font-size:20px;font-weight:700;color:var(--navy);line-height:1.1}
+  .rec-stage .rs-lab{font-size:9.5px;color:var(--grey);text-transform:uppercase;letter-spacing:.3px;margin-top:3px}
+  .rec-stage .rs-pct{font-size:10px;margin-top:2px}
+  .rec-stage.rs-open{border-top:3px solid var(--recruit)}
+  .rec-stage.rs-screen{border-top:3px solid #e0a945}
+  .rec-stage.rs-interview{border-top:3px solid #e8c06f}
+  .rec-stage.rs-offer{border-top:3px solid #7fae8f}
+  .rec-stage.rs-accepted{border-top:3px solid var(--green)}
+  .rec-stage.rs-declined{border-top:3px solid var(--red)}
+  .rec-mini{height:130px;position:relative}
+  @media(max-width:900px){.rec-stages{grid-template-columns:repeat(3,1fr)}}
+  .src{background:var(--light);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+  .src .m{font-size:11px;font-weight:700;color:var(--navy)}
+  .src .s{font-size:10.5px;color:var(--grey);margin-top:2px}
+  .foot{font-size:10px;color:var(--grey);margin-top:14px;text-align:center}
+  @media(max-width:900px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .grid{grid-template-columns:1fr}
+    .exec{grid-template-columns:1fr}
+    .sources{grid-template-columns:repeat(2,1fr)}
+  }
+  @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>GTM Headcount — Executive Dashboard</h1>
+      <div class="sub">Budget vs. Butts-in-Seats vs. Capacity vs. Recruiting &nbsp;·&nbsp; by Cost Center &amp; Region</div>
+    </div>
+    <div style="text-align:right">
+      <span class="badge">MOCKUP · ILLUSTRATIVE DATA</span>
+      <div class="sub" style="margin-top:6px">FY2026 · v3 — executive view (Jul 1)</div>
+    </div>
+  </header>
+
+  <!-- tabs -->
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tab-exec" role="tab" aria-selected="true" data-tab="exec">Executive Summary</button>
+    <button class="tab" id="tab-detail" role="tab" aria-selected="false" data-tab="detail">Detail</button>
+  </div>
+
+  <!-- shared controls -->
+  <div class="controls">
+    <div><span class="ctl-label">Region</span>
+      <span class="pill active" data-region="All">All</span>
+      <span class="pill" data-region="AMER">AMER</span>
+      <span class="pill" data-region="EMEA">EMEA</span>
+      <span class="pill" data-region="APAC">APAC</span>
+      <span class="pill" data-region="Japan">Japan</span>
+      <span class="pill" data-region="SAP">SAP</span>
+    </div>
+    <div><span class="ctl-label">View</span>
+      <span class="pill" data-view="Monthly">Monthly</span>
+      <span class="pill active" data-view="Quarterly">Quarterly</span>
+      <span class="pill" data-view="Annual">Annual</span>
+    </div>
+  </div>
+
+  <!-- ============ TAB 1: EXECUTIVE SUMMARY ============ -->
+  <div class="panel active" id="panel-exec" role="tabpanel" aria-labelledby="tab-exec">
+
+    <div class="exec">
+      <div class="read">
+        <div class="eyebrow"><span class="live" aria-hidden="true"></span> Executive Read</div>
+        <h2 id="read-head">—</h2>
+        <div id="read-body"></div>
+        <div class="stamp" id="read-stamp"></div>
+      </div>
+      <div class="signals">
+        <div class="eyebrow">Signals</div>
+        <div id="sig-list"></div>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi b"><div class="lab">Budgeted HC</div><div class="val" id="k-bud">—</div><div class="delta" style="color:var(--grey)">Planful · bottom-up</div></div>
+      <div class="kpi a"><div class="lab">Actual (BIS)</div><div class="val" id="k-act">—</div><div class="delta" id="k-actd"></div></div>
+      <div class="kpi"><div class="lab">Variance to Budget</div><div class="val" id="k-var">—</div><div class="delta" id="k-vard"></div></div>
+      <div class="kpi c"><div class="lab">Capacity HC</div><div class="val" id="k-cap">—</div><div class="delta" id="k-capd"></div></div>
+      <div class="kpi r"><div class="lab">Open Reqs</div><div class="val" id="k-open">—</div><div class="delta" style="color:var(--grey)">in recruiting</div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Budget vs. Actual vs. Capacity by Region</h3>
+        <div class="chartbox ex"><canvas id="regExecChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Where the Gap Sits — Top Shortfalls</h3>
+        <div class="chartbox ex"><canvas id="gapChart"></canvas></div>
+        <div class="sub" style="margin-top:6px">Cost centers most under budget (Actual vs. Budgeted HC).</div>
+      </div>
+    </div>
+
+    <!-- Recruiting Summary -->
+    <div class="rec-wrap">
+      <h3>Recruiting Funnel Summary <span style="font-weight:400;font-size:10.5px;color:var(--grey);margin-left:6px">Source: TA · open reqs in pipeline</span></h3>
+      <div class="rec-stages">
+        <div class="rec-stage rs-open">     <div class="rs-val" id="rs-open">—</div><div class="rs-lab">Open Reqs</div><div class="rs-pct" style="color:var(--grey)">100%</div></div>
+        <div class="rec-stage rs-screen">   <div class="rs-val" id="rs-screen">—</div><div class="rs-lab">Screening</div><div class="rs-pct" id="rsp-screen" style="color:var(--grey)"></div></div>
+        <div class="rec-stage rs-interview"><div class="rs-val" id="rs-interview">—</div><div class="rs-lab">Interview</div><div class="rs-pct" id="rsp-interview" style="color:var(--grey)"></div></div>
+        <div class="rec-stage rs-offer">    <div class="rs-val" id="rs-offer">—</div><div class="rs-lab">Offer Extended</div><div class="rs-pct" id="rsp-offer" style="color:var(--grey)"></div></div>
+        <div class="rec-stage rs-accepted"> <div class="rs-val" id="rs-accepted">—</div><div class="rs-lab">Accepted</div><div class="rs-pct" id="rsp-accepted" style="color:var(--green)"></div></div>
+        <div class="rec-stage rs-declined"> <div class="rs-val" id="rs-declined">—</div><div class="rs-lab">Declined/Withdrew</div><div class="rs-pct" id="rsp-declined" style="color:var(--red)"></div></div>
+      </div>
+      <div class="grid" style="margin-bottom:0">
+        <div>
+          <div class="rec-mini"><canvas id="execFunnelChart"></canvas></div>
+          <div class="sub" style="margin-top:5px">Funnel drop-off — Open → Accepted. <span style="color:var(--red)">Declined/Withdrew</span> shown separately.</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;justify-content:center;padding:4px 0">
+          <div id="rec-insight-1" class="sig"><span class="tag n"></span><span class="body">—</span></div>
+          <div id="rec-insight-2" class="sig"><span class="tag n"></span><span class="body">—</span></div>
+          <div id="rec-insight-3" class="sig"><span class="tag n"></span><span class="body">—</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TAB 2: DETAIL ============ -->
+  <div class="panel" id="panel-detail" role="tabpanel" aria-labelledby="tab-detail">
+
+    <div class="legend">
+      <span><span class="sw" style="background:var(--budget)"></span>Budget (Planful)</span>
+      <span><span class="sw" style="background:var(--actual)"></span>Actual / BIS (SuccessFactors)</span>
+      <span><span class="sw" style="background:var(--capacity)"></span>Capacity (Anaplan)</span>
+      <span><span class="sw" style="background:var(--recruit)"></span>Recruiting / Open Reqs (TA)</span>
+    </div>
+
+    <div class="sub" style="margin:-2px 0 12px;padding:7px 11px;background:#fff;border:1px solid var(--line);border-radius:6px;line-height:1.5">
+      <strong style="color:var(--navy)">Budgeted HC</strong> = Finance HC, built bottom-up against purse available (Planful). &nbsp;·&nbsp;
+      <strong style="color:var(--navy)">Capacity HC</strong> = HC required to hit the top-down N+U target (Anaplan, owned by Amy).
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Budget vs. Actual vs. Capacity by Cost Center &nbsp;<span style="font-weight:600;font-size:9px;color:#7a5c00;background:#fdecc8;padding:2px 7px;border-radius:9px;letter-spacing:.2px">UNDER REVIEW · pending Mark R.</span></h3>
+        <div class="chartbox"><canvas id="ccChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Headcount by Region</h3>
+        <div class="chartbox"><canvas id="regChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3 id="trendTitle">Trend — Budget vs. Actual vs. Capacity</h3>
+        <div class="chartbox"><canvas id="trendChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Recruiting Funnel (TA Status)</h3>
+        <div class="chartbox sm"><canvas id="funnelChart"></canvas></div>
+        <div class="sub" style="margin-top:6px">Open → Screening → Interview → Offer → Accepted (starts feed Actual) &nbsp;·&nbsp; <span style="color:var(--red)">Declined/Withdrew</span> = offers declined, accepted elsewhere, or ghosted</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <h3>Cost-Center Detail</h3>
+      <div class="sub" style="margin:-2px 0 8px;line-height:1.5">CC 408 and CC 413 (CSG) removed per HR feedback. Non-CRO cost centers are shown per the GL view Ortal uses; scope to be confirmed at the July 2 review.</div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Dept #</th><th>Cost Center</th><th>Budget</th><th>Actual</th><th>Variance</th><th>Open</th><th>Capacity</th><th>Fill %</th></tr></thead>
+          <tbody id="ccBody"></tbody>
+          <tfoot><tr id="ccFoot" style="font-weight:700;background:var(--light)"></tr></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <div class="road">
+      <h3>Delivery Roadmap</h3>
+      <div class="rline">
+        <div class="rbar"></div>
+        <div class="rstep done"><div class="dot"></div><div class="t">SOW Complete</div><div class="d">Jul 15, 2026</div></div>
+        <div class="rstep"><div class="dot"></div><div class="t">Beta (live data)</div><div class="d">Aug 15, 2026</div></div>
+        <div class="rstep"><div class="dot"></div><div class="t">Final / GA</div><div class="d">Sep 30, 2026</div></div>
+      </div>
+      <div class="sub" style="margin-top:8px">Planful budget integration targeted to begin August. Beta connects SuccessFactors (Actuals) + Planful (Budget); Capacity (Anaplan) &amp; TA recruiting feed added before Final.</div>
+    </div>
+
+    <div class="sources">
+      <div class="src"><div class="m">Actuals — Butts in Seats</div><div class="s">Source: SAP SuccessFactors (system of record)</div></div>
+      <div class="src"><div class="m">Budgeted HC</div><div class="s">Bottom-up vs. purse available · Source: Planful (FP&amp;A) — live Aug 2026</div></div>
+      <div class="src"><div class="m">Capacity HC</div><div class="s">To hit top-down N+U target · Source: Anaplan (Sales Ops) — owner: Amy</div></div>
+      <div class="src"><div class="m">Recruiting Status</div><div class="s">Source: Google Sheet today → TBD ATS system of record</div></div>
+    </div>
+  </div>
+
+  <div class="foot">Illustrative mockup with sample data for design review only — figures are not actuals. The Executive Read is auto-generated commentary that recomputes from the on-screen figures each time filters change. Cost centers per current GTM department structure. Regions: AMER · EMEA · APAC · Japan · SAP.</div>
+</div>
+
+<script>
+// ---- data model (408 & 413 removed per HR feedback) ----
+const depts = [
+ ['400','Sales General',207],['401','Sales Ops',4],['402','Deal Desk',2],['403','Direct Sales',47],
+ ['404','Sales Engineer',49],['405','Channels',13],['406','Lead Dev Outbound',10],['407','Lead Dev Inbound',6],
+ ['409','Customer Experience',7],['410','AEs First Line Mgmt',25],['411','Renewal',1],
+ ['412','Sales Enablement',1],['491','Cust Business Exec',2],['492','Customer Education',4]
+];
+const regions=['AMER','EMEA','APAC','Japan','SAP'];
+const regWeight={AMER:0.50,EMEA:0.25,APAC:0.12,Japan:0.08,SAP:0.05};
+function f(i,seed){return ((Math.sin((i+1)*seed)*10000)%1+1)%1;}
+const data = depts.map((d,i)=>{
+  const bud=d[2];
+  const actual=Math.max(0,Math.round(bud*(0.80+0.15*f(i,2.3))));
+  const open=Math.max(0,Math.round((bud-actual)*(0.5+0.5*f(i,4.1))));
+  const capacity=Math.round(bud*(1.0+0.10*f(i,5.7)));
+  return {id:d[0],name:d[1],bud,actual,open,capacity};
+});
+let curRegion='All', curView='Quarterly';
+const scale = r => r==='All'?1:regWeight[r];
+const fmt=n=>n.toLocaleString();
+
+function agg(){
+  const s=scale(curRegion);
+  let B=0,A=0,O=0,C=0;
+  const rows=data.map(d=>{
+    const bud=Math.round(d.bud*s), act=Math.round(d.actual*s), op=Math.round(d.open*s), cap=Math.round(d.capacity*s);
+    B+=bud;A+=act;O+=op;C+=cap;
+    return {...d,bud,actual:act,open:op,capacity:cap};
+  });
+  return {rows,B,A,O,C};
+}
+
+// ---- Executive Read: auto-generated narrative from on-screen figures ----
+function narrative(){
+  const {rows,B,A,O,C}=agg();
+  const varr=A-B, fill=B?Math.round(A/B*100):0, gapCap=C-A;
+  const scope = curRegion==='All' ? 'across all regions' : 'in '+curRegion;
+  const dir = varr<0 ? 'under' : (varr>0 ? 'over' : 'on');
+  const absVar=Math.abs(varr), varPct=B?Math.round(Math.abs(varr)/B*100):0;
+
+  // rank shortfalls (most negative actual-budget)
+  const shortfalls=[...rows].map(r=>({...r,v:r.actual-r.bud}))
+    .filter(r=>r.v<0).sort((a,b)=>a.v-b.v).slice(0,3);
+  const top=shortfalls.map(r=>r.name).join(', ');
+  const topGap=shortfalls.reduce((a,r)=>a+Math.abs(r.v),0);
+
+  // funnel proxy
+  const accepted=Math.round(O*0.15), declined=Math.round(O*0.10);
+
+  const head = dir==='on'
+    ? `Staffed to plan ${scope} — fill rate ${fill}%`
+    : `Staffed ${absVar} ${absVar===1?'head':'heads'} ${dir} budget ${scope} — fill rate ${fill}%`;
+
+  let p1 = `<p>${cap(scope)}, the org is staffed at <strong>${fmt(A)}</strong> against a budget of <strong>${fmt(B)}</strong> — `;
+  p1 += dir==='on'
+    ? `on plan, a fill rate of <strong>${fill}%</strong>.`
+    : `<strong>${dir} plan by ${absVar} (${varPct}%)</strong>, a fill rate of <strong>${fill}%</strong>.`;
+  p1 += ` Measured against the capacity target of <strong>${fmt(C)}</strong> needed to hit the N+U number, `;
+  p1 += gapCap>0 ? `there is a gap of <strong>${gapCap} ${gapCap===1?'head':'heads'}</strong> still to close.</p>`
+                 : `the org is already at or above the capacity target.</p>`;
+
+  let p2 = `<p><strong>${fmt(O)}</strong> ${O===1?'req is':'reqs are'} open in recruiting.`;
+  if(shortfalls.length){
+    p2 += ` The heaviest shortfalls sit in <strong>${top}</strong>, together about <strong>${topGap}</strong> of the under-budget gap.`;
+  }
+  p2 += ` On current funnel conversion, roughly <strong>${accepted}</strong> of the open pipeline is likely to convert to starts, with about <strong>${declined}</strong> lost to declines or withdrawals.</p>`;
+
+  document.getElementById('read-head').textContent=head;
+  document.getElementById('read-body').innerHTML=p1+p2;
+  const now=new Date();
+  document.getElementById('read-stamp').textContent=
+    'Auto-generated · updates live with filters · '+curRegion+' / '+curView+' · '+now.toLocaleString();
+
+  // signals
+  const sig=[];
+  const fillClass = fill>=95?'g':(fill>=85?'a':'r');
+  sig.push([fillClass,`<b>Fill rate ${fill}%</b> — ${fill>=95?'on track':(fill>=85?'watch':'below target')} vs. budget.`]);
+  if(gapCap>0) sig.push(['a',`<b>Capacity gap ${gapCap}</b> — heads still to add to reach the N+U target.`]);
+  else sig.push(['g',`<b>Capacity target met</b> — actual is at or above Anaplan target.`]);
+  if(shortfalls.length) sig.push(['r',`<b>Largest gap: ${shortfalls[0].name}</b> — ${Math.abs(shortfalls[0].v)} under budget.`]);
+  sig.push(['n',`<b>${fmt(O)} open reqs</b> in the funnel; ~${declined} projected declines/withdrawals to backfill.`]);
+  document.getElementById('sig-list').innerHTML = sig.map(s=>
+    `<div class="sig"><span class="tag ${s[0]}"></span><span class="body">${s[1]}</span></div>`).join('');
+}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+
+// ---- charts ----
+let ccChart,regChart,trendChart,funnelChart,regExecChart,gapChart,execFunnelChart;
+const tip={plugins:{legend:{labels:{boxWidth:11,font:{size:10}}}},maintainAspectRatio:false,
+           scales:{x:{ticks:{font:{size:9}}},y:{ticks:{font:{size:9}},beginAtZero:true}}};
+
+function renderExecFunnel(O){
+  const fun=[O,Math.round(O*0.7),Math.round(O*0.45),Math.round(O*0.25),Math.round(O*0.15),Math.round(O*0.10)];
+  const labels=['Open','Screening','Interview','Offer','Accepted','Declined/Withdrew'];
+  const ids=['rs-open','rs-screen','rs-interview','rs-offer','rs-accepted','rs-declined'];
+  const pctIds=['','rsp-screen','rsp-interview','rsp-offer','rsp-accepted','rsp-declined'];
+  fun.forEach((v,i)=>{
+    document.getElementById(ids[i]).textContent=fmt(v);
+    if(pctIds[i]) document.getElementById(pctIds[i]).textContent=O?Math.round(v/O*100)+'% of open':'';
+  });
+  // insights
+  const convRate=O?Math.round(fun[4]/O*100):0;
+  const lossRate=O?Math.round(fun[5]/O*100):0;
+  const dropOffer=fun[3]>0?Math.round((fun[3]-fun[4])/fun[3]*100):0;
+  const insights=[
+    [convRate>=20?'g':'a', `<b>Conversion rate ${convRate}%</b> — roughly ${fun[4]} of ${fmt(O)} open reqs projected to convert to starts.`],
+    [lossRate>=15?'r':'a', `<b>${lossRate}% decline/withdrawal rate</b> — about ${fun[5]} offers lost; ${lossRate>=15?'above':'within'} typical 10–15% benchmark.`],
+    ['n', `<b>${fun[3]} offers extended</b>, ${fun[4]} accepted so far — ${dropOffer}% offer-to-accept drop-off.`]
+  ];
+  insights.forEach((ins,i)=>{
+    const el=document.getElementById('rec-insight-'+(i+1));
+    el.querySelector('.tag').className='tag '+ins[0];
+    el.querySelector('.body').innerHTML=ins[1];
+  });
+  if(execFunnelChart)execFunnelChart.destroy();
+  execFunnelChart=new Chart(document.getElementById('execFunnelChart'),{type:'bar',
+    data:{labels,datasets:[{label:'Candidates',data:fun,
+      backgroundColor:['#d9921f','#e0a945','#e8c06f','#7fae8f','#1e7a46','#b23b3b']}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{beginAtZero:true,ticks:{font:{size:9}}},y:{ticks:{font:{size:10}}}}}});
+}
+
+function renderExec(){
+  narrative();
+  const {rows,B,A,O,C}=agg();
+  document.getElementById('k-bud').textContent=fmt(B);
+  document.getElementById('k-act').textContent=fmt(A);
+  document.getElementById('k-var').textContent=(A-B>=0?'+':'')+fmt(A-B);
+  document.getElementById('k-cap').textContent=fmt(C);
+  document.getElementById('k-open').textContent=fmt(O);
+  document.getElementById('k-actd').innerHTML='<span class="'+((A-B)>=0?'pos':'neg')+'">'+(A-B>=0?'+':'')+(A-B)+' vs budget</span>';
+  document.getElementById('k-vard').innerHTML='<span class="'+((A-B)>=0?'pos':'neg')+'">'+(B?Math.round((A-B)/B*100):0)+'%</span>';
+  document.getElementById('k-capd').innerHTML='<span style="color:var(--grey)">'+(C-A>0?(C-A)+' to target':'target met')+'</span>';
+
+  // region summary (budget/actual/capacity)
+  const tot=data.reduce((a,d)=>({b:a.b+d.bud,ac:a.ac+d.actual,c:a.c+d.capacity}),{b:0,ac:0,c:0});
+  const rb=regions.map(r=>Math.round(tot.b*regWeight[r]));
+  const ra=regions.map(r=>Math.round(tot.ac*regWeight[r]));
+  const rc=regions.map(r=>Math.round(tot.c*regWeight[r]));
+  if(regExecChart)regExecChart.destroy();
+  regExecChart=new Chart(document.getElementById('regExecChart'),{type:'bar',
+    data:{labels:regions,datasets:[
+      {label:'Budget',data:rb,backgroundColor:'#2e5e84'},
+      {label:'Actual',data:ra,backgroundColor:'#1e7a46'},
+      {label:'Capacity',data:rc,backgroundColor:'#9b8cc4'}]},options:{...tip}});
+
+  // top shortfalls horizontal
+  const sf=[...rows].map(r=>({name:r.name,v:r.actual-r.bud})).filter(r=>r.v<0)
+    .sort((a,b)=>a.v-b.v).slice(0,6);
+  if(gapChart)gapChart.destroy();
+  gapChart=new Chart(document.getElementById('gapChart'),{type:'bar',
+    data:{labels:sf.map(r=>r.name),datasets:[{label:'Heads under budget',data:sf.map(r=>r.v),backgroundColor:'#b23b3b'}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:9}}},y:{ticks:{font:{size:10}}}}}});
+
+  renderExecFunnel(O);
+}
+
+function renderDetail(){
+  const {rows,B,A,O,C}=agg();
+  const labels=rows.map(r=>r.id);
+  const dsCC=[
+    {label:'Budget',data:rows.map(r=>r.bud),backgroundColor:'#2e5e84'},
+    {label:'Actual',data:rows.map(r=>r.actual),backgroundColor:'#1e7a46'},
+    {label:'Capacity',data:rows.map(r=>r.capacity),backgroundColor:'#9b8cc4'},
+    {label:'Open',data:rows.map(r=>r.open),backgroundColor:'#d9921f'}
+  ];
+  if(ccChart)ccChart.destroy();
+  ccChart=new Chart(document.getElementById('ccChart'),{type:'bar',data:{labels,datasets:dsCC},options:tip});
+
+  const tot=data.reduce((a,d)=>({b:a.b+d.bud,ac:a.ac+d.actual}),{b:0,ac:0});
+  const regBud=regions.map(r=>Math.round(tot.b*regWeight[r]));
+  const regAct=regions.map(r=>Math.round(tot.ac*regWeight[r]));
+  if(regChart)regChart.destroy();
+  regChart=new Chart(document.getElementById('regChart'),{type:'bar',
+    data:{labels:regions,datasets:[
+      {label:'Budget',data:regBud,backgroundColor:'#2e5e84'},
+      {label:'Actual',data:regAct,backgroundColor:'#1e7a46'}]},options:{...tip}});
+
+  let tl;
+  if(curView==='Monthly'){tl=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];}
+  else if(curView==='Annual'){tl=['FY2026'];}
+  else{tl=['Q1','Q2','Q3','Q4'];}
+  const n=tl.length;
+  const tb=tl.map((_,i)=>Math.round(B*(0.9+0.1*(i+1)/n)));
+  const ta=tl.map((_,i)=>Math.round(A*(0.78+0.22*(i+1)/n)));
+  const tc=tl.map((_,i)=>Math.round(C*(0.92+0.08*(i+1)/n)));
+  document.getElementById('trendTitle').textContent='Trend ('+curView+') — Budget vs. Actual vs. Capacity';
+  if(trendChart)trendChart.destroy();
+  trendChart=new Chart(document.getElementById('trendChart'),{type:'line',
+    data:{labels:tl,datasets:[
+      {label:'Budget',data:tb,borderColor:'#2e5e84',backgroundColor:'#2e5e84',tension:.3},
+      {label:'Actual',data:ta,borderColor:'#1e7a46',backgroundColor:'#1e7a46',tension:.3},
+      {label:'Capacity',data:tc,borderColor:'#9b8cc4',backgroundColor:'#9b8cc4',borderDash:[5,4],tension:.3}]},
+    options:{...tip}});
+
+  const open=O; const fun=[open,Math.round(open*0.7),Math.round(open*0.45),Math.round(open*0.25),Math.round(open*0.15),Math.round(open*0.10)];
+  if(funnelChart)funnelChart.destroy();
+  funnelChart=new Chart(document.getElementById('funnelChart'),{type:'bar',
+    data:{labels:['Open','Screening','Interview','Offer','Accepted','Declined/Withdrew'],
+      datasets:[{label:'Candidates',data:fun,backgroundColor:['#d9921f','#e0a945','#e8c06f','#7fae8f','#1e7a46','#b23b3b']}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,ticks:{font:{size:9}}},y:{ticks:{font:{size:10}}}}}});
+
+  const body=document.getElementById('ccBody');body.innerHTML='';
+  rows.forEach(r=>{
+    const v=r.actual-r.bud; const fill=r.bud?Math.round(r.actual/r.bud*100):0;
+    body.insertAdjacentHTML('beforeend',
+      `<tr><td>${r.id}</td><td>${r.name}</td><td>${r.bud}</td><td>${r.actual}</td>
+       <td class="${v>=0?'pos':'neg'}">${v>=0?'+':''}${v}</td><td>${r.open}</td><td>${r.capacity}</td><td>${fill}%</td></tr>`);
+  });
+  document.getElementById('ccFoot').innerHTML=
+    `<td colspan="2">Total</td><td>${B}</td><td>${A}</td><td class="${A-B>=0?'pos':'neg'}">${A-B>=0?'+':''}${A-B}</td><td>${O}</td><td>${C}</td><td>${B?Math.round(A/B*100):0}%</td>`;
+}
+
+let activeTab='exec';
+function renderActive(){ if(activeTab==='exec') renderExec(); else renderDetail(); }
+
+// tab switching
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>{x.classList.remove('active');x.setAttribute('aria-selected','false');});
+  t.classList.add('active');t.setAttribute('aria-selected','true');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  activeTab=t.dataset.tab;
+  document.getElementById('panel-'+activeTab).classList.add('active');
+  renderActive();
+});
+
+// filters re-render active tab
+document.querySelectorAll('[data-region]').forEach(p=>p.onclick=()=>{
+  document.querySelectorAll('[data-region]').forEach(x=>x.classList.remove('active'));
+  p.classList.add('active');curRegion=p.dataset.region;renderActive();});
+document.querySelectorAll('[data-view]').forEach(p=>p.onclick=()=>{
+  document.querySelectorAll('[data-view]').forEach(x=>x.classList.remove('active'));
+  p.classList.add('active');curView=p.dataset.view;renderActive();});
+
+renderExec();
+</script>
+</body>
+</html>
